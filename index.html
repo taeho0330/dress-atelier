@@ -1,0 +1,1370 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>나만의 드레스 아틀리에</title>
+<style>
+  :root {
+    --ground: #F7F3F0;
+    --panel: #FFFFFF;
+    --panel-soft: #F3ECE7;
+    --ink: #221A1F;
+    --ink-soft: #6C5D66;
+    --line: rgba(34, 26, 31, 0.12);
+    --accent: #C82D57;
+    --accent-soft: #FBE4EB;
+    --shadow: 0 10px 30px rgba(34, 26, 31, 0.08);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #171216;
+      --panel: #231C21;
+      --panel-soft: #2E252B;
+      --ink: #F9F2F5;
+      --ink-soft: #C4B1BC;
+      --line: rgba(255, 240, 246, 0.14);
+      --accent: #F06292;
+      --accent-soft: rgba(240, 98, 146, 0.22);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: calc(10px + var(--safe-t)) 12px calc(26px + var(--safe-b));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-family: "Jua", "Pretendard", sans-serif;
+    font-size: clamp(20px, 4.2vw, 25px);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .pill-btn {
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .pill-btn:active { transform: scale(0.96); }
+  .pill-btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+
+  @media (min-width: 760px) {
+    .workspace {
+      grid-template-columns: minmax(340px, 45%) minmax(360px, 55%);
+      gap: 18px;
+    }
+    .stage-col {
+      position: sticky;
+      top: 12px;
+    }
+  }
+
+  /* Studio 3D Dress Stage */
+  .stage-card {
+    background: var(--panel);
+    border-radius: 24px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+
+  .stage-persp {
+    perspective: 1100px;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #FFFFFF;
+    border: 1px solid rgba(34, 26, 31, 0.08);
+  }
+
+  .dress-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    max-height: 62vh;
+    margin: 0 auto;
+    background: #FFFFFF;
+    touch-action: none;
+    user-select: none;
+    transform-style: preserve-3d;
+    transition: transform 0.08s linear;
+  }
+
+  .dress-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    pointer-events: none;
+  }
+
+  .dress-stage img.base-dress {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  #displayCanvas {
+    z-index: 2;
+    mix-blend-mode: multiply;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  #decorViewCanvas {
+    z-index: 3;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  #hitLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .stage-caption {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    z-index: 7;
+    background: rgba(34, 26, 31, 0.78);
+    color: #fff;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+    max-width: calc(100% - 20px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mask-badge {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 7;
+    background: rgba(200, 45, 87, 0.88);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .stage-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .mini-btn {
+    min-height: 44px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    background: var(--panel-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mini-btn:active { transform: scale(0.97); }
+
+  /* Right Controls */
+  .panel-card {
+    background: var(--panel);
+    border-radius: 24px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+    min-width: 0;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    background: var(--ink);
+    color: var(--ground);
+  }
+
+  .section { display: none; flex-direction: column; gap: 14px; }
+  .section.active { display: flex; }
+
+  .label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink-soft);
+    margin: 0 0 6px;
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    min-width: 0;
+  }
+  .filter-row::-webkit-scrollbar { display: none; }
+
+  .chip-btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .dress-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (min-width: 980px) {
+    .dress-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  .dress-card {
+    background: #FFFFFF;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 4px 4px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+    color: #221A1F;
+  }
+  .dress-card:active { transform: scale(0.96); }
+  .dress-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .dress-card img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #FFFFFF;
+  }
+  .dress-card .d-brand { font-size: 10px; font-weight: 800; color: #C82D57; }
+  .dress-card .d-name { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (min-width: 980px) {
+    .choice-grid.cols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  .choice-btn {
+    min-height: 46px;
+    padding: 7px 6px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: var(--panel-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .choice-btn:active { transform: scale(0.96); }
+  .choice-btn.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .swatch {
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 40px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    cursor: pointer;
+    padding: 0;
+  }
+  .swatch.selected { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .row-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--panel-soft);
+    border-radius: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    min-height: 48px;
+  }
+  .row-control input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .row-control input[type="color"] { width: 50px; height: 36px; border: none; border-radius: 10px; padding: 0; background: transparent; cursor: pointer; }
+
+  .note-box {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    background: var(--panel-soft);
+    border-radius: 12px;
+    padding: 9px 12px;
+    line-height: 1.45;
+  }
+
+  .save-row { display: flex; gap: 8px; }
+  .text-input {
+    flex: 1; min-width: 0; min-height: 46px; border-radius: 14px;
+    border: 1.5px solid var(--line); background: var(--panel-soft);
+    color: var(--ink); font: inherit; font-size: 15px; padding: 0 12px;
+  }
+  .look-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .look-item { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .look-item img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: #fff; }
+  .look-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .look-del { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: #C62828; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .empty-box { text-align: center; padding: 26px 14px; font-size: 14px; color: var(--ink-soft); background: var(--panel-soft); border-radius: 16px; border: 1px dashed var(--line); line-height: 1.5; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(20px + var(--safe-b));
+    transform: translateX(-50%) translateY(18px);
+    background: rgba(34, 26, 31, 0.92); color: #fff;
+    padding: 11px 18px; border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 99; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1 class="brand-title">3D 오트쿠튀르 드레스 아틀리에</h1>
+    <div class="top-actions">
+      <button class="pill-btn" id="resetDressBtn" type="button">순백으로</button>
+      <button class="pill-btn primary" id="exportBtn" type="button">사진 저장</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left / Top 3D Stage -->
+    <section class="stage-col">
+      <div class="stage-card">
+        <div class="stage-persp">
+          <div class="dress-stage" id="dressStage">
+            <img id="baseDressImg" class="base-dress" src="dresses/d01.jpg" alt="3D 순백 드레스" />
+            <canvas id="displayCanvas"></canvas>
+            <canvas id="decorViewCanvas"></canvas>
+            <div id="hitLayer" role="application" aria-label="드레스 위에 색칠하고 장식 붙이기"></div>
+            <div class="stage-caption" id="stageCaption">CHANEL · 트위드 A라인</div>
+            <div class="mask-badge" id="maskBadge">드레스 안쪽만 칠해져요</div>
+          </div>
+        </div>
+
+        <div class="stage-bar">
+          <button class="mini-btn" id="undoBtn" type="button">되돌리기</button>
+          <button class="mini-btn" id="clearPaintBtn" type="button">색칠 지우기</button>
+          <button class="mini-btn" id="clearDecorBtn" type="button">장식 지우기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Bottom Controls -->
+    <section class="panel-card">
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="dresses" type="button">3D 드레스 20</button>
+        <button class="tab-btn" data-tab="paint" type="button">색칠 도구</button>
+        <button class="tab-btn" data-tab="fabric" type="button">원단 15종</button>
+        <button class="tab-btn" data-tab="bijou" type="button">비쥬·자재</button>
+        <button class="tab-btn" data-tab="save" type="button">내 쇼룸</button>
+      </nav>
+
+      <div class="section active" id="tab-dresses">
+        <div class="filter-row" id="brandFilters"></div>
+        <div class="dress-grid" id="dressGrid"></div>
+      </div>
+
+      <div class="section" id="tab-paint">
+        <div>
+          <p class="label">색칠 도구 (드레스 밖으로 절대 안 나가요!)</p>
+          <div class="choice-grid" id="paintTools"></div>
+        </div>
+        <div>
+          <p class="label">염색 컬러 (24색)</p>
+          <div class="swatch-grid" id="colorSwatches"></div>
+        </div>
+        <div class="row-control">
+          <span style="font-size:13px;font-weight:700;">자유 색상</span>
+          <input type="color" id="customColor" value="#E85D88" />
+        </div>
+        <div class="row-control">
+          <span style="font-size:13px;font-weight:700;white-space:nowrap;">붓 크기</span>
+          <input type="range" id="brushSize" min="8" max="78" value="32" />
+          <span id="brushSizeLabel" style="font-size:13px;font-weight:800;min-width:34px;text-align:right;">32</span>
+        </div>
+        <div class="row-control">
+          <span style="font-size:13px;font-weight:700;white-space:nowrap;">색 진하기</span>
+          <input type="range" id="brushAlpha" min="15" max="100" value="76" />
+          <span id="brushAlphaLabel" style="font-size:13px;font-weight:800;min-width:38px;text-align:right;">76%</span>
+        </div>
+      </div>
+
+      <div class="section" id="tab-fabric">
+        <div>
+          <p class="label">원단 재질 15종 (고르면 드레스만 그 재질로 변신!)</p>
+          <div class="choice-grid cols4" id="fabricGrid"></div>
+        </div>
+        <div class="row-control">
+          <span style="font-size:13px;font-weight:700;white-space:nowrap;">재질 선명도</span>
+          <input type="range" id="texOpacity" min="15" max="95" value="62" />
+          <span id="texOpacityLabel" style="font-size:13px;font-weight:800;min-width:38px;text-align:right;">62%</span>
+        </div>
+        <button class="choice-btn" id="tintWholeBtn" type="button" style="width:100%;">지금 고른 색으로 드레스만 전체 염색</button>
+      </div>
+
+      <div class="section" id="tab-bijou">
+        <div>
+          <p class="label">비쥬 · 보석 · 자재 스탬프 (드레스 안쪽에 콕!)</p>
+          <div class="choice-grid cols4" id="bijouGrid"></div>
+        </div>
+        <div class="row-control">
+          <span style="font-size:13px;font-weight:700;white-space:nowrap;">장식 크기</span>
+          <input type="range" id="stampSize" min="16" max="68" value="34" />
+          <span id="stampSizeLabel" style="font-size:13px;font-weight:800;min-width:34px;text-align:right;">34</span>
+        </div>
+        <div class="note-box">
+          원단 15종과 색칠·비쥬 장식은 모두 <strong>드레스 안쪽</strong>에만 깔끔하게 들어가요.
+        </div>
+      </div>
+
+      <div class="section" id="tab-save">
+        <div>
+          <p class="label">내 디자인 이름 지어 쇼룸에 보관하기</p>
+          <div class="save-row">
+            <input class="text-input" id="lookNameInput" type="text" maxlength="22" placeholder="예: 나만의 샤넬 데님 볼가운" />
+            <button class="pill-btn primary" id="saveLookBtn" type="button" style="padding:0 18px;">저장</button>
+          </div>
+        </div>
+        <div>
+          <p class="label">내 쇼룸 작품들</p>
+          <div id="lookbookWrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const LOOK_PREFIX = "couture_look_";
+  const CW = 600;
+  const CH = 800;
+
+  const DRESSES = [
+    { id: "d01", brand: "CHANEL", label: "트위드 A라인", cat: "chanel" },
+    { id: "d02", brand: "CHANEL", label: "3D 카멜리아 볼가운", cat: "chanel" },
+    { id: "d03", brand: "CHANEL", label: "오간자 티어드", cat: "chanel" },
+    { id: "d04", brand: "CHANEL", label: "플리츠 케이프 롱", cat: "chanel" },
+    { id: "d05", brand: "PRADA", label: "오리가미 조형 A라인", cat: "prada" },
+    { id: "d06", brand: "PRADA", label: "자이언트 보우 미디", cat: "prada" },
+    { id: "d07", brand: "PRADA", label: "튤립 버블 미니", cat: "prada" },
+    { id: "d08", brand: "PRADA", label: "드레이프 홀터 컬럼", cat: "prada" },
+    { id: "d09", brand: "SAINT LAURENT", label: "오버 퍼프슬리브 미니", cat: "ysl" },
+    { id: "d10", brand: "SAINT LAURENT", label: "원숄더 슬릿 가운", cat: "ysl" },
+    { id: "d11", brand: "SAINT LAURENT", label: "아워글래스 빅보우", cat: "ysl" },
+    { id: "d12", brand: "SAINT LAURENT", label: "테일러드 턱시도 미니", cat: "ysl" },
+    { id: "d13", brand: "GUCCI", label: "빅토리안 러플 맥시", cat: "gucci" },
+    { id: "d14", brand: "GUCCI", label: "아코디언 플리츠 여신", cat: "gucci" },
+    { id: "d15", brand: "GUCCI", label: "엠파이어 레이스 공주", cat: "gucci" },
+    { id: "d16", brand: "GUCCI", label: "보태니컬 꽃잎 파티", cat: "gucci" },
+    { id: "d17", brand: "DIOR", label: "뉴룩 코르셋 볼가운", cat: "other" },
+    { id: "d18", brand: "VALENTINO", label: "자이언트 로즈 스파이럴", cat: "other" },
+    { id: "d19", brand: "BALMAIN", label: "파워숄더 머메이드", cat: "other" },
+    { id: "d20", brand: "McQUEEN", label: "하이로우 캐스케이드", cat: "other" }
+  ];
+
+  const BRAND_FILTERS = [
+    { id: "all", label: "전체 20" },
+    { id: "chanel", label: "샤넬 무드" },
+    { id: "prada", label: "프라다 무드" },
+    { id: "ysl", label: "생로랑 무드" },
+    { id: "gucci", label: "구찌 무드" },
+    { id: "other", label: "디올·발렌티노·발망·맥퀸" }
+  ];
+
+  const PAINT_TOOLS = [
+    { id: "brush", label: "실크 붓" },
+    { id: "airbrush", label: "에어브러시" },
+    { id: "fill", label: "전체 염색" },
+    { id: "glitter", label: "펄 글리터" },
+    { id: "eraser", label: "지우개" },
+    { id: "clearTint", label: "배경 염색 빼기" }
+  ];
+
+  const PALETTE = [
+    "#F6A5C0", "#E85D88", "#C82D57", "#FFCAD4",
+    "#FF6B6B", "#9E1B32", "#FFE0B5", "#F9C74F",
+    "#FFF5D6", "#E5C17B", "#C8B6FF", "#9B72CF",
+    "#5E3A8C", "#A9D6FF", "#5DA3FA", "#233D7B",
+    "#8CE0D4", "#3FA796", "#1D6F63", "#B7E4C7",
+    "#231F20", "#555B6E", "#A89F91", "#EAD7C3"
+  ];
+
+  // 15 Fabrics (original 10 + 5 NEW requested!)
+  const FABRICS = [
+    { id: "none", label: "순백 원본" },
+    { id: "silk", label: "새틴 실크" },
+    { id: "tweed", label: "샤넬 트위드" },
+    { id: "lace", label: "플로럴 레이스" },
+    { id: "velvet", label: "벨벳 음영" },
+    { id: "organza", label: "도트 오간자" },
+    { id: "sequin", label: "스팽글 시퀸" },
+    { id: "heart", label: "하트 자카드" },
+    { id: "gold", label: "골드 메탈릭" },
+    { id: "check", label: "글렌 체크" },
+    // 5 NEW fabrics:
+    { id: "denim", label: "데님 진" },
+    { id: "chiffon", label: "시폰 주름" },
+    { id: "leather", label: "가죽 레더" },
+    { id: "knit", label: "캐시미어 니트" },
+    { id: "featherTex", label: "깃털 자카드" }
+  ];
+
+  const BIJOUS = [
+    { id: "diamond", label: "💎 다이아몬드", drag: true },
+    { id: "pearl", label: "🫧 진주알", drag: true },
+    { id: "crystal", label: "✨ 크리스탈 별", drag: true },
+    { id: "stud", label: "🔶 골드 스터드", drag: true },
+    { id: "sapphire", label: "💠 사파이어", drag: false },
+    { id: "ruby", label: "❤️ 루비 하트", drag: false },
+    { id: "brooch", label: "✦ 비쥬 브로치", drag: false },
+    { id: "chain", label: "🔗 진주 체인", drag: true },
+    { id: "bow", label: "🎀 새틴 리본", drag: false },
+    { id: "rose", label: "🌹 3D 장미", drag: false },
+    { id: "camellia", label: "🌸 카멜리아", drag: false },
+    { id: "butterfly", label: "🦋 나비 패치", drag: false },
+    { id: "feather", label: "🪶 깃털", drag: false },
+    { id: "goldstar", label: "⭐ 골드 별", drag: true },
+    { id: "button", label: "🟡 금장 단추", drag: true },
+    { id: "tiara", label: "👑 미니 티아라", drag: false }
+  ];
+
+  // Offscreen canvases for crystal-clean masking & compositing
+  const makeCanvas = () => { const c = document.createElement("canvas"); c.width = CW; c.height = CH; return c; };
+  const baseCanvas = makeCanvas(), bctx = baseCanvas.getContext("2d");
+  const maskCanvas = makeCanvas(), mctx = maskCanvas.getContext("2d");
+  const texCanvas = makeCanvas(), tctx = texCanvas.getContext("2d");
+  const paintCanvas = makeCanvas(), pctx = paintCanvas.getContext("2d");
+  const decorCanvas = makeCanvas(), dctx = decorCanvas.getContext("2d");
+  const tempCanvas = makeCanvas(), tmpctx = tempCanvas.getContext("2d");
+
+  const $ = (id) => document.getElementById(id);
+  const displayCanvas = $("displayCanvas");
+  displayCanvas.width = CW;
+  displayCanvas.height = CH;
+  const outCtx = displayCanvas.getContext("2d");
+  const decorViewCanvas = $("decorViewCanvas");
+  decorViewCanvas.width = CW;
+  decorViewCanvas.height = CH;
+  const dvCtx = decorViewCanvas.getContext("2d");
+  const baseImgEl = $("baseDressImg");
+  const hitLayer = $("hitLayer");
+
+  let selectedDress = DRESSES[0];
+  let brandFilter = "all";
+  let mode = "paint"; // "paint" | "bijou"
+  let paintTool = "brush";
+  let color = "#E85D88";
+  let brushSize = 32;
+  let brushAlpha = 0.76;
+  let fabricId = "none";
+  let texOpacity = 0.62;
+  let wholeTint = null; // hex string or null
+  let wholeTintAlpha = 0.72;
+  let bijouId = "diamond";
+  let stampSize = 34;
+  let undoStack = [];
+  let maskReady = false;
+
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  function pushUndo(type) {
+    const ctx = type === "paint" ? pctx : dctx;
+    undoStack.push({ type, data: ctx.getImageData(0, 0, CW, CH) });
+    if (undoStack.length > 16) undoStack.shift();
+  }
+
+  // Flood-fill pure-white studio background from the 4 edges to build pixel-accurate dress mask!
+  function buildDressMask() {
+    const imgData = bctx.getImageData(0, 0, CW, CH);
+    const d = imgData.data;
+    const isBg = new Uint8Array(CW * CH);
+    const queue = new Int32Array(CW * CH);
+    let qh = 0, qt = 0;
+
+    const pushIfWhite = (x, y) => {
+      const idx = y * CW + x;
+      if (isBg[idx]) return;
+      const p = idx * 4;
+      // Neutral near-white studio background threshold
+      if (d[p] >= 241 && d[p + 1] >= 241 && d[p + 2] >= 241) {
+        isBg[idx] = 1;
+        queue[qt++] = idx;
+      }
+    };
+
+    for (let x = 0; x < CW; x++) { pushIfWhite(x, 0); pushIfWhite(x, CH - 1); }
+    for (let y = 0; y < CH; y++) { pushIfWhite(0, y); pushIfWhite(CW - 1, y); }
+
+    while (qh < qt) {
+      const idx = queue[qh++];
+      const x = idx % CW;
+      const y = (idx - x) / CW;
+      if (x > 0) pushIfWhite(x - 1, y);
+      if (x < CW - 1) pushIfWhite(x + 1, y);
+      if (y > 0) pushIfWhite(x, y - 1);
+      if (y < CH - 1) pushIfWhite(x, y + 1);
+    }
+
+    const maskImg = mctx.createImageData(CW, CH);
+    const md = maskImg.data;
+    for (let i = 0; i < CW * CH; i++) {
+      const p = i * 4;
+      if (isBg[i]) {
+        md[p] = 0; md[p + 1] = 0; md[p + 2] = 0; md[p + 3] = 0;
+      } else {
+        md[p] = 255; md[p + 1] = 255; md[p + 2] = 255; md[p + 3] = 255;
+      }
+    }
+    mctx.putImageData(maskImg, 0, 0);
+    maskReady = true;
+  }
+
+  // Render final composited dress strictly clipped to silhouette mask!
+  // On-screen displayCanvas sits ABOVE <img> with CSS mix-blend-mode: multiply,
+  // so paint & fabric ALWAYS dye the 3D folds without EVER covering/hiding the dress!
+  function renderComposite(targetCtx = outCtx, w = CW, h = CH) {
+    targetCtx.clearRect(0, 0, w, h);
+
+    if (targetCtx === outCtx) {
+      // Build tint + fabric + paint only (NO base image, because CSS multiply blends directly over <img id="baseDressImg">!)
+      tmpctx.clearRect(0, 0, CW, CH);
+      if (wholeTint) {
+        tmpctx.save();
+        tmpctx.globalAlpha = wholeTintAlpha;
+        tmpctx.fillStyle = wholeTint;
+        tmpctx.fillRect(0, 0, CW, CH);
+        tmpctx.restore();
+      }
+      if (fabricId !== "none") {
+        tmpctx.save();
+        tmpctx.globalCompositeOperation = wholeTint ? "multiply" : "source-over";
+        tmpctx.drawImage(texCanvas, 0, 0);
+        tmpctx.restore();
+      }
+      tmpctx.save();
+      tmpctx.globalCompositeOperation = (wholeTint || fabricId !== "none") ? "multiply" : "source-over";
+      tmpctx.drawImage(paintCanvas, 0, 0);
+      tmpctx.restore();
+
+      if (maskReady) {
+        tmpctx.save();
+        tmpctx.globalCompositeOperation = "destination-in";
+        tmpctx.drawImage(maskCanvas, 0, 0);
+        tmpctx.restore();
+      }
+      outCtx.drawImage(tempCanvas, 0, 0, w, h);
+
+      // Glossy bijoux / pearls / diamonds on separate normal-blend layer!
+      dvCtx.clearRect(0, 0, CW, CH);
+      if (maskReady) {
+        tmpctx.clearRect(0, 0, CW, CH);
+        tmpctx.drawImage(decorCanvas, 0, 0);
+        tmpctx.save();
+        tmpctx.globalCompositeOperation = "destination-in";
+        tmpctx.drawImage(maskCanvas, 0, 0);
+        tmpctx.restore();
+        dvCtx.drawImage(tempCanvas, 0, 0, CW, CH);
+      } else {
+        dvCtx.drawImage(decorCanvas, 0, 0, CW, CH);
+      }
+      return;
+    }
+
+    // Export / thumbnail composite (full offscreen render onto white studio background)
+    targetCtx.fillStyle = "#FFFFFF";
+    targetCtx.fillRect(0, 0, w, h);
+
+    tmpctx.clearRect(0, 0, CW, CH);
+    tmpctx.drawImage(baseImgEl, 0, 0, CW, CH);
+
+    if (wholeTint) {
+      tmpctx.save();
+      tmpctx.globalCompositeOperation = "multiply";
+      tmpctx.globalAlpha = wholeTintAlpha;
+      tmpctx.fillStyle = wholeTint;
+      tmpctx.fillRect(0, 0, CW, CH);
+      tmpctx.restore();
+    }
+
+    if (fabricId !== "none") {
+      tmpctx.save();
+      tmpctx.globalCompositeOperation = "multiply";
+      tmpctx.drawImage(texCanvas, 0, 0);
+      tmpctx.restore();
+    }
+
+    tmpctx.save();
+    tmpctx.globalCompositeOperation = "multiply";
+    tmpctx.drawImage(paintCanvas, 0, 0);
+    tmpctx.restore();
+
+    if (maskReady) {
+      tmpctx.save();
+      tmpctx.globalCompositeOperation = "destination-in";
+      tmpctx.drawImage(maskCanvas, 0, 0);
+      tmpctx.restore();
+    }
+
+    targetCtx.drawImage(tempCanvas, 0, 0, w, h);
+
+    if (maskReady) {
+      tmpctx.clearRect(0, 0, CW, CH);
+      tmpctx.drawImage(decorCanvas, 0, 0);
+      tmpctx.save();
+      tmpctx.globalCompositeOperation = "destination-in";
+      tmpctx.drawImage(maskCanvas, 0, 0);
+      tmpctx.restore();
+      targetCtx.drawImage(tempCanvas, 0, 0, w, h);
+    } else {
+      targetCtx.drawImage(decorCanvas, 0, 0, w, h);
+    }
+  }
+
+  function applyCssMask(dressId) {
+    const num = dressId.replace("d", "");
+    const mUrl = `url("dresses/m${num}.png")`;
+    displayCanvas.style.webkitMaskImage = mUrl;
+    displayCanvas.style.maskImage = mUrl;
+    decorViewCanvas.style.webkitMaskImage = mUrl;
+    decorViewCanvas.style.maskImage = mUrl;
+  }
+
+  function loadDress(dressObj) {
+    selectedDress = dressObj;
+    maskReady = false;
+    // ALWAYS switch visible <img> AND pre-baked hardware silhouette mask immediately!
+    baseImgEl.src = `dresses/${dressObj.id}.jpg`;
+    applyCssMask(dressObj.id);
+    updateCaption();
+
+    // Load pre-baked alpha mask PNG for PNG export / lookbook thumbnails
+    const num = dressObj.id.replace("d", "");
+    const mIm = new Image();
+    mIm.onload = () => {
+      mctx.clearRect(0, 0, CW, CH);
+      mctx.drawImage(mIm, 0, 0, CW, CH);
+      maskReady = true;
+      renderComposite();
+    };
+    mIm.src = `dresses/m${num}.png`;
+
+    drawFabricTexture();
+    renderComposite();
+  }
+
+  function updateCaption() {
+    const modeText = mode === "bijou"
+      ? `비쥬: ${BIJOUS.find((b) => b.id === bijouId)?.label}`
+      : `도구: ${PAINT_TOOLS.find((t) => t.id === paintTool)?.label}`;
+    $("stageCaption").textContent = `${selectedDress.brand} · ${selectedDress.label}  |  ${modeText}`;
+    $("maskBadge").textContent = "드레스 안쪽만 칠해져요";
+  }
+
+  // Procedural Fabric Textures (15 distinct materials!)
+  function drawFabricTexture() {
+    tctx.clearRect(0, 0, CW, CH);
+    if (fabricId === "none") return;
+
+    tctx.save();
+    tctx.globalAlpha = texOpacity;
+
+    if (fabricId === "tweed") {
+      tctx.fillStyle = "#EAE3DB"; tctx.fillRect(0, 0, CW, CH);
+      tctx.strokeStyle = "rgba(65, 52, 58, 0.42)";
+      for (let x = 0; x < CW; x += 12) { tctx.lineWidth = x % 36 === 0 ? 3.5 : 1.1; tctx.beginPath(); tctx.moveTo(x, 0); tctx.lineTo(x, CH); tctx.stroke(); }
+      for (let y = 0; y < CH; y += 12) { tctx.lineWidth = y % 36 === 0 ? 3.5 : 1.1; tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(CW, y); tctx.stroke(); }
+    } else if (fabricId === "silk") {
+      const g = tctx.createLinearGradient(0, 0, CW, CH);
+      g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.24, "#DFD0E2"); g.addColorStop(0.48, "#FFFFFF"); g.addColorStop(0.75, "#CFC2D2"); g.addColorStop(1, "#FFFFFF");
+      tctx.fillStyle = g; tctx.fillRect(0, 0, CW, CH);
+    } else if (fabricId === "lace") {
+      tctx.strokeStyle = "rgba(75, 58, 70, 0.55)"; tctx.lineWidth = 1.6;
+      for (let y = 16; y < CH; y += 32) {
+        for (let x = (y % 64 === 0 ? 16 : 32); x < CW; x += 32) {
+          tctx.beginPath(); tctx.arc(x, y, 9, 0, Math.PI * 2); tctx.stroke();
+          tctx.beginPath(); tctx.arc(x, y, 3, 0, Math.PI * 2); tctx.stroke();
+          tctx.beginPath(); tctx.arc(x, y - 9, 4, 0, Math.PI * 2); tctx.stroke();
+          tctx.beginPath(); tctx.arc(x, y + 9, 4, 0, Math.PI * 2); tctx.stroke();
+        }
+      }
+    } else if (fabricId === "velvet") {
+      const g = tctx.createRadialGradient(CW / 2, CH * 0.42, 40, CW / 2, CH / 2, CH * 0.65);
+      g.addColorStop(0, "#F5EEF2"); g.addColorStop(0.55, "#A68F9F"); g.addColorStop(1, "#543F4E");
+      tctx.fillStyle = g; tctx.fillRect(0, 0, CW, CH);
+    } else if (fabricId === "organza") {
+      tctx.fillStyle = "rgba(68, 52, 66, 0.5)";
+      for (let y = 12; y < CH; y += 24) {
+        for (let x = (y % 48 === 0 ? 12 : 24); x < CW; x += 24) {
+          tctx.beginPath(); tctx.arc(x, y, 3.4, 0, Math.PI * 2); tctx.fill();
+        }
+      }
+    } else if (fabricId === "sequin") {
+      for (let y = 6; y < CH; y += 13) {
+        for (let x = (y % 26 === 0 ? 6 : 12.5); x < CW; x += 13) {
+          tctx.fillStyle = Math.random() > 0.45 ? "rgba(218, 172, 64, 0.62)" : "rgba(170, 172, 196, 0.52)";
+          tctx.beginPath(); tctx.arc(x, y, 5.2, 0, Math.PI * 2); tctx.fill();
+        }
+      }
+    } else if (fabricId === "heart") {
+      tctx.fillStyle = "rgba(196, 52, 96, 0.46)";
+      for (let y = 18; y < CH; y += 34) {
+        for (let x = (y % 68 === 0 ? 18 : 35); x < CW; x += 34) {
+          tctx.save(); tctx.translate(x, y);
+          tctx.beginPath(); tctx.moveTo(0, 6); tctx.bezierCurveTo(-11, -1, -8, -10, 0, -3); tctx.bezierCurveTo(8, -10, 11, -1, 0, 6); tctx.fill();
+          tctx.restore();
+        }
+      }
+    } else if (fabricId === "gold") {
+      const g = tctx.createLinearGradient(0, 0, CW, CH);
+      g.addColorStop(0, "#D6AE52"); g.addColorStop(0.5, "#FFF2C2"); g.addColorStop(1, "#A87C28");
+      tctx.fillStyle = g; tctx.fillRect(0, 0, CW, CH);
+    } else if (fabricId === "check") {
+      tctx.strokeStyle = "rgba(50, 40, 50, 0.42)"; tctx.lineWidth = 2;
+      for (let x = 0; x < CW; x += 24) { tctx.beginPath(); tctx.moveTo(x, 0); tctx.lineTo(x, CH); tctx.stroke(); }
+      for (let y = 0; y < CH; y += 24) { tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(CW, y); tctx.stroke(); }
+    } else if (fabricId === "denim") {
+      // NEW 1: Indigo Denim Twill!
+      tctx.fillStyle = "#5B7BA6"; tctx.fillRect(0, 0, CW, CH);
+      tctx.strokeStyle = "rgba(255,255,255,0.22)"; tctx.lineWidth = 1.2;
+      for (let i = -CH; i < CW + CH; i += 6) {
+        tctx.beginPath(); tctx.moveTo(i, 0); tctx.lineTo(i + CH, CH); tctx.stroke();
+      }
+      tctx.strokeStyle = "rgba(26,42,74,0.26)"; tctx.lineWidth = 1;
+      for (let x = 0; x < CW; x += 8) {
+        tctx.beginPath(); tctx.moveTo(x, 0); tctx.lineTo(x, CH); tctx.stroke();
+      }
+    } else if (fabricId === "chiffon") {
+      // NEW 2: Sheer Flowing Chiffon Pleats!
+      for (let x = 0; x < CW; x += 18) {
+        const g = tctx.createLinearGradient(x, 0, x + 18, 0);
+        g.addColorStop(0, "rgba(255,255,255,0.92)");
+        g.addColorStop(0.5, "rgba(210,196,216,0.58)");
+        g.addColorStop(1, "rgba(255,255,255,0.92)");
+        tctx.fillStyle = g;
+        tctx.fillRect(x, 0, 18, CH);
+      }
+    } else if (fabricId === "leather") {
+      // NEW 3: Glossy Couture Leather!
+      const g = tctx.createLinearGradient(0, 0, CW, CH);
+      g.addColorStop(0, "#3A2D32"); g.addColorStop(0.32, "#7A6870"); g.addColorStop(0.55, "#261E22"); g.addColorStop(0.82, "#6E5D64"); g.addColorStop(1, "#2A2024");
+      tctx.fillStyle = g; tctx.fillRect(0, 0, CW, CH);
+      for (let i = 0; i < 900; i++) {
+        tctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
+        tctx.fillRect(Math.random() * CW, Math.random() * CH, 3, 2);
+      }
+    } else if (fabricId === "knit") {
+      // NEW 4: Cashmere Cable Knit!
+      tctx.fillStyle = "#EFE6DC"; tctx.fillRect(0, 0, CW, CH);
+      tctx.strokeStyle = "rgba(110, 88, 74, 0.36)"; tctx.lineWidth = 2;
+      for (let y = 0; y < CH; y += 12) {
+        for (let x = 0; x < CW; x += 16) {
+          tctx.beginPath(); tctx.moveTo(x, y); tctx.lineTo(x + 8, y + 9); tctx.lineTo(x + 16, y); tctx.stroke();
+        }
+      }
+    } else if (fabricId === "featherTex") {
+      // NEW 5: Layered Ostrich Feather Jacquard!
+      tctx.strokeStyle = "rgba(120, 96, 112, 0.42)"; tctx.lineWidth = 1.6;
+      for (let y = 10; y < CH; y += 22) {
+        for (let x = (y % 44 === 0 ? 0 : 18); x < CW + 20; x += 36) {
+          tctx.beginPath(); tctx.arc(x, y, 20, Math.PI * 0.12, Math.PI * 0.88); tctx.stroke();
+          tctx.fillStyle = "rgba(240, 232, 238, 0.35)"; tctx.fill();
+        }
+      }
+    }
+    tctx.restore();
+    renderComposite();
+  }
+
+  // UI Builders
+  function renderDressGallery() {
+    const fBox = $("brandFilters"); fBox.innerHTML = "";
+    BRAND_FILTERS.forEach((f) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip-btn" + (brandFilter === f.id ? " active" : "");
+      b.textContent = f.label;
+      b.addEventListener("click", () => { brandFilter = f.id; renderDressGallery(); });
+      fBox.appendChild(b);
+    });
+
+    const grid = $("dressGrid"); grid.innerHTML = "";
+    const list = brandFilter === "all" ? DRESSES : DRESSES.filter((d) => d.cat === brandFilter);
+    list.forEach((d) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "dress-card" + (selectedDress.id === d.id ? " selected" : "");
+      card.innerHTML = `<img src="dresses/${d.id}.jpg" alt="${d.label}" loading="lazy" /><span class="d-brand">${d.brand}</span><span class="d-name">${d.label}</span>`;
+      card.addEventListener("click", () => {
+        loadDress(d);
+        renderDressGallery();
+        showToast(`${d.label} 선택!`);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderPaintUI() {
+    const box = $("paintTools"); box.innerHTML = "";
+    PAINT_TOOLS.forEach((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "choice-btn" + (mode === "paint" && paintTool === t.id ? " selected" : "");
+      b.textContent = t.label;
+      b.addEventListener("click", () => {
+        if (t.id === "clearTint") { wholeTint = null; renderComposite(); showToast("배경 염색을 뺐어요"); return; }
+        mode = "paint"; paintTool = t.id;
+        renderPaintUI(); updateCaption();
+      });
+      box.appendChild(b);
+    });
+
+    const sw = $("colorSwatches"); sw.innerHTML = "";
+    PALETTE.forEach((hex) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch" + (color.toLowerCase() === hex.toLowerCase() ? " selected" : "");
+      b.style.background = hex;
+      b.addEventListener("click", () => { color = hex; $("customColor").value = hex; renderPaintUI(); });
+      sw.appendChild(b);
+    });
+  }
+
+  function renderFabricUI() {
+    const grid = $("fabricGrid"); grid.innerHTML = "";
+    FABRICS.forEach((f) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "choice-btn" + (fabricId === f.id ? " selected" : "");
+      b.textContent = f.label;
+      b.addEventListener("click", () => {
+        fabricId = f.id; drawFabricTexture(); renderFabricUI(); showToast(`${f.label} 원단으로 변신!`);
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  function renderBijouUI() {
+    const grid = $("bijouGrid"); grid.innerHTML = "";
+    BIJOUS.forEach((j) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "choice-btn" + (mode === "bijou" && bijouId === j.id ? " selected" : "");
+      b.textContent = j.label;
+      b.addEventListener("click", () => {
+        mode = "bijou"; bijouId = j.id;
+        renderBijouUI(); updateCaption();
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  // Stamp Drawing
+  function stampBijou(x, y, id, size) {
+    dctx.save(); dctx.translate(x, y);
+    const r = size / 2;
+    if (id === "diamond") {
+      const g = dctx.createRadialGradient(-r * 0.25, -r * 0.25, 1, 0, 0, r);
+      g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.55, "#BFEFFF"); g.addColorStop(1, "#5FA8D3");
+      dctx.fillStyle = g;
+      dctx.beginPath(); dctx.moveTo(0, -r); dctx.lineTo(r * 0.85, 0); dctx.lineTo(0, r); dctx.lineTo(-r * 0.85, 0); dctx.closePath(); dctx.fill();
+      dctx.strokeStyle = "#FFFFFF"; dctx.lineWidth = 1.4; dctx.stroke();
+    } else if (id === "pearl" || id === "chain") {
+      const rad = id === "chain" ? r * 0.42 : r * 0.62;
+      const g = dctx.createRadialGradient(-r * 0.25, -r * 0.25, 1, 0, 0, rad);
+      g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.6, "#F7EFEA"); g.addColorStop(1, "#C9B9B0");
+      dctx.fillStyle = g;
+      dctx.beginPath(); dctx.arc(0, 0, rad, 0, Math.PI * 2); dctx.fill();
+      dctx.strokeStyle = "rgba(0,0,0,0.16)"; dctx.lineWidth = 0.8; dctx.stroke();
+    } else if (id === "crystal" || id === "goldstar") {
+      dctx.fillStyle = id === "goldstar" ? "#F7C948" : "#FFFDF0";
+      dctx.strokeStyle = id === "goldstar" ? "#A67512" : "rgba(180,150,90,0.5)"; dctx.lineWidth = 1;
+      dctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4, rad = i % 2 === 0 ? r : r * 0.32;
+        if (i === 0) dctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad); else dctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      dctx.closePath(); dctx.fill(); dctx.stroke();
+    } else if (id === "stud" || id === "button") {
+      const g = dctx.createRadialGradient(-r * 0.25, -r * 0.25, 1, 0, 0, r);
+      g.addColorStop(0, "#FFF3B0"); g.addColorStop(0.55, "#D9A84E"); g.addColorStop(1, "#7F5917");
+      dctx.fillStyle = g; dctx.beginPath(); dctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); dctx.fill();
+      if (id === "button") { dctx.fillStyle = "#5C3E0E"; dctx.beginPath(); dctx.arc(-r * 0.16, 0, 1.8, 0, Math.PI * 2); dctx.arc(r * 0.16, 0, 1.8, 0, Math.PI * 2); dctx.fill(); }
+    } else if (id === "sapphire") {
+      dctx.fillStyle = "#1D4ED8"; dctx.strokeStyle = "#E6BE73"; dctx.lineWidth = 2.4;
+      dctx.beginPath(); dctx.ellipse(0, 0, r * 0.7, r * 0.9, 0, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+    } else if (id === "ruby") {
+      dctx.fillStyle = "#C81E4C"; dctx.strokeStyle = "#F5D07A"; dctx.lineWidth = 1.8;
+      dctx.beginPath(); dctx.moveTo(0, r * 0.75); dctx.bezierCurveTo(-r * 1.1, 0, -r * 0.85, -r, 0, -r * 0.3); dctx.bezierCurveTo(r * 0.85, -r, r * 1.1, 0, 0, r * 0.75); dctx.fill(); dctx.stroke();
+    } else if (id === "brooch") {
+      dctx.fillStyle = "#E8C374"; dctx.beginPath(); dctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); dctx.fill();
+      dctx.fillStyle = "#D4F1FF"; dctx.beginPath(); dctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); dctx.fill();
+    } else if (id === "bow") {
+      dctx.fillStyle = color; dctx.strokeStyle = "rgba(0,0,0,0.22)"; dctx.lineWidth = 1.2;
+      dctx.beginPath(); dctx.moveTo(0, 0); dctx.lineTo(-r * 0.7, r * 0.9); dctx.lineTo(-r * 0.25, r * 0.95); dctx.closePath(); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.moveTo(0, 0); dctx.lineTo(r * 0.7, r * 0.9); dctx.lineTo(r * 0.25, r * 0.95); dctx.closePath(); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.ellipse(-r * 0.58, -r * 0.08, r * 0.62, r * 0.36, -0.25, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.ellipse(r * 0.58, -r * 0.08, r * 0.62, r * 0.36, 0.25, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.fillStyle = "#F5D07A"; dctx.beginPath(); dctx.arc(0, 0, r * 0.24, 0, Math.PI * 2); dctx.fill();
+    } else if (id === "rose" || id === "camellia") {
+      const petals = id === "rose" ? 6 : 8;
+      dctx.fillStyle = id === "camellia" ? "#FFFFFF" : color; dctx.strokeStyle = "rgba(0,0,0,0.16)"; dctx.lineWidth = 1;
+      for (let i = 0; i < petals; i++) { const a = (i * Math.PI * 2) / petals; dctx.beginPath(); dctx.arc(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, r * 0.44, 0, Math.PI * 2); dctx.fill(); dctx.stroke(); }
+      dctx.fillStyle = id === "camellia" ? "#FFE066" : "rgba(255,255,255,0.6)"; dctx.beginPath(); dctx.arc(0, 0, r * 0.26, 0, Math.PI * 2); dctx.fill();
+    } else if (id === "butterfly") {
+      dctx.fillStyle = "#FFD6EC"; dctx.strokeStyle = "#C82D57"; dctx.lineWidth = 1.2;
+      dctx.beginPath(); dctx.ellipse(-r * 0.45, -r * 0.25, r * 0.52, r * 0.36, -0.4, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.ellipse(r * 0.45, -r * 0.25, r * 0.52, r * 0.36, 0.4, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.ellipse(-r * 0.35, r * 0.3, r * 0.36, r * 0.26, 0.3, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.beginPath(); dctx.ellipse(r * 0.35, r * 0.3, r * 0.36, r * 0.26, -0.3, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+      dctx.fillStyle = "#3E2236"; dctx.fillRect(-1.8, -r * 0.45, 3.6, r * 0.9);
+    } else if (id === "feather") {
+      dctx.fillStyle = "#FFF8F5"; dctx.strokeStyle = "rgba(180,150,150,0.45)"; dctx.lineWidth = 1.1;
+      dctx.beginPath(); dctx.ellipse(0, 0, r * 0.36, r * 1.15, 0.35, 0, Math.PI * 2); dctx.fill(); dctx.stroke();
+    } else if (id === "tiara") {
+      dctx.fillStyle = "#E8C374"; dctx.strokeStyle = "#8C6317"; dctx.lineWidth = 1.2;
+      dctx.beginPath(); dctx.moveTo(-r, r * 0.45); dctx.lineTo(-r * 0.72, -r * 0.2); dctx.lineTo(-r * 0.32, r * 0.15); dctx.lineTo(0, -r * 0.65); dctx.lineTo(r * 0.32, r * 0.15); dctx.lineTo(r * 0.72, -r * 0.2); dctx.lineTo(r, r * 0.45); dctx.closePath(); dctx.fill(); dctx.stroke();
+      dctx.fillStyle = "#FF8DB2"; dctx.beginPath(); dctx.arc(0, -r * 0.05, r * 0.16, 0, Math.PI * 2); dctx.fill();
+    }
+    dctx.restore();
+  }
+
+  function hexToRgba(hex, a) {
+    const c = hex.replace("#", ""), n = parseInt(c, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
+  function getPt(e) {
+    const r = hitLayer.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * CW, y: ((e.clientY - r.top) / r.height) * CH };
+  }
+
+  let active = false, lastPt = null, lastStamp = 0;
+
+  hitLayer.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    hitLayer.setPointerCapture(e.pointerId);
+
+    const pt = getPt(e);
+    if (mode === "bijou") {
+      pushUndo("decor");
+      stampBijou(pt.x, pt.y, bijouId, stampSize);
+      renderComposite();
+      active = true; lastPt = pt; lastStamp = Date.now();
+      return;
+    }
+
+    if (paintTool === "fill") {
+      wholeTint = color;
+      wholeTintAlpha = brushAlpha * 0.9;
+      renderComposite();
+      showToast("드레스 전체만 깔끔하게 염색했어요!");
+      return;
+    }
+
+    pushUndo("paint");
+    active = true; lastPt = pt;
+    paintAt(pt, pt);
+    renderComposite();
+  });
+
+  function paintAt(a, b) {
+    if (paintTool === "eraser") {
+      pctx.save(); pctx.globalCompositeOperation = "destination-out"; pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.lineWidth = brushSize * 1.4;
+      pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke(); pctx.restore();
+    } else if (paintTool === "glitter") {
+      dctx.save();
+      for (let i = 0; i < 6; i++) {
+        const ox = (Math.random() - 0.5) * brushSize * 1.8, oy = (Math.random() - 0.5) * brushSize * 1.8;
+        dctx.fillStyle = Math.random() > 0.4 ? color : "#FFFFFF";
+        dctx.beginPath(); dctx.arc(b.x + ox, b.y + oy, 1.6 + Math.random() * 3.8, 0, Math.PI * 2); dctx.fill();
+      }
+      dctx.restore();
+    } else if (paintTool === "airbrush") {
+      const g = pctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, brushSize * 1.35);
+      g.addColorStop(0, hexToRgba(color, brushAlpha * 0.34)); g.addColorStop(1, hexToRgba(color, 0));
+      pctx.fillStyle = g; pctx.beginPath(); pctx.arc(b.x, b.y, brushSize * 1.35, 0, Math.PI * 2); pctx.fill();
+    } else {
+      pctx.save(); pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.strokeStyle = hexToRgba(color, brushAlpha); pctx.lineWidth = brushSize;
+      pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke(); pctx.restore();
+    }
+  }
+
+  hitLayer.addEventListener("pointermove", (e) => {
+    if (!active) return;
+    e.preventDefault();
+    const pt = getPt(e);
+    if (mode === "bijou") {
+      const meta = BIJOUS.find((b) => b.id === bijouId);
+      if (meta && meta.drag && (Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > stampSize * 0.58 || Date.now() - lastStamp > 140)) {
+        stampBijou(pt.x, pt.y, bijouId, stampSize);
+        renderComposite();
+        lastPt = pt; lastStamp = Date.now();
+      }
+      return;
+    }
+    paintAt(lastPt, pt);
+    renderComposite();
+    lastPt = pt;
+  });
+
+  const endAct = () => { active = false; lastPt = null; };
+  hitLayer.addEventListener("pointerup", endAct);
+  hitLayer.addEventListener("pointercancel", endAct);
+
+  // Buttons & Sliders
+  $("undoBtn").addEventListener("click", () => {
+    const item = undoStack.pop();
+    if (!item) { showToast("되돌릴 작업이 없어요"); return; }
+    (item.type === "paint" ? pctx : dctx).putImageData(item.data, 0, 0);
+    renderComposite();
+  });
+  $("clearPaintBtn").addEventListener("click", () => {
+    pushUndo("paint"); pctx.clearRect(0, 0, CW, CH); wholeTint = null; renderComposite(); showToast("색칠을 지웠어요");
+  });
+  $("clearDecorBtn").addEventListener("click", () => {
+    pushUndo("decor"); dctx.clearRect(0, 0, CW, CH); renderComposite(); showToast("비쥬·장식을 지웠어요");
+  });
+  $("resetDressBtn").addEventListener("click", () => {
+    pctx.clearRect(0, 0, CW, CH); dctx.clearRect(0, 0, CW, CH);
+    wholeTint = null; fabricId = "none";
+    drawFabricTexture(); renderFabricUI(); renderComposite();
+    showToast("순백 드레스로 돌아왔어요");
+  });
+
+  $("customColor").addEventListener("input", (e) => { color = e.target.value; renderPaintUI(); });
+  $("brushSize").addEventListener("input", (e) => { brushSize = Number(e.target.value); $("brushSizeLabel").textContent = e.target.value; });
+  $("brushAlpha").addEventListener("input", (e) => { brushAlpha = Number(e.target.value) / 100; $("brushAlphaLabel").textContent = e.target.value + "%"; });
+  $("texOpacity").addEventListener("input", (e) => { texOpacity = Number(e.target.value) / 100; $("texOpacityLabel").textContent = e.target.value + "%"; drawFabricTexture(); });
+  $("stampSize").addEventListener("input", (e) => { stampSize = Number(e.target.value); $("stampSizeLabel").textContent = e.target.value; });
+  $("tintWholeBtn").addEventListener("click", () => {
+    wholeTint = color; wholeTintAlpha = 0.78; renderComposite(); showToast("드레스만 깔끔하게 전체 염색 완료!");
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+      btn.classList.add("active");
+      $("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "paint") mode = "paint";
+      if (btn.dataset.tab === "bijou") mode = "bijou";
+      if (btn.dataset.tab === "save") renderLookbook();
+      updateCaption();
+    });
+  });
+
+  // Export PNG
+  $("exportBtn").addEventListener("click", () => {
+    const out = document.createElement("canvas"); out.width = 900; out.height = 1200;
+    renderComposite(out.getContext("2d"), 900, 1200);
+    const a = document.createElement("a");
+    a.href = out.toDataURL("image/png");
+    const safe = ($("lookNameInput").value.trim() || selectedDress.label).replace(/[^\w가-힣-]/g, "_");
+    a.download = `${safe}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    showToast("고화질 사진 저장 완료!");
+  });
+
+  // Showroom Save
+  $("saveLookBtn").addEventListener("click", () => {
+    const name = $("lookNameInput").value.trim() || `${selectedDress.brand} 디자인`;
+    const key = LOOK_PREFIX + Date.now();
+    try {
+      const out = document.createElement("canvas"); out.width = 300; out.height = 400;
+      renderComposite(out.getContext("2d"), 300, 400);
+      localStorage.setItem(key, JSON.stringify({ key, name, savedAt: Date.now(), thumb: out.toDataURL("image/jpeg", 0.8) }));
+      $("lookNameInput").value = "";
+      renderLookbook();
+      showToast(`"${name}" 쇼룸에 보관했어요!`);
+    } catch { showToast("저장 공간이 부족해요"); }
+  });
+
+  function renderLookbook() {
+    const wrap = $("lookbookWrap");
+    const list = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(LOOK_PREFIX)) { try { list.push(JSON.parse(localStorage.getItem(k))); } catch {} }
+    }
+    list.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    if (!list.length) { wrap.innerHTML = `<div class="empty-box">아직 쇼룸에 보관한 드레스가 없어요.<br>드레스에 색과 원단·비쥬를 더해 저장해 보세요!</div>`; return; }
+    const grid = document.createElement("div"); grid.className = "look-grid";
+    list.forEach((it) => {
+      const card = document.createElement("div"); card.className = "look-item";
+      card.innerHTML = `<img src="${it.thumb}" alt="" /><div class="look-name"></div><button class="look-del" type="button">삭제</button>`;
+      card.querySelector(".look-name").textContent = it.name;
+      card.querySelector(".look-del").addEventListener("click", () => { localStorage.removeItem(it.key); renderLookbook(); showToast("쇼룸에서 지웠어요"); });
+      grid.appendChild(card);
+    });
+    wrap.innerHTML = ""; wrap.appendChild(grid);
+  }
+
+  // Init
+  renderDressGallery();
+  renderPaintUI();
+  renderFabricUI();
+  renderBijouUI();
+  loadDress(DRESSES[0]);
+})();
+</script>
+</body>
+</html>
