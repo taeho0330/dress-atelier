@@ -144,6 +144,7 @@
     width: 100%;
     aspect-ratio: 3 / 4;
     max-height: 62vh;
+    max-width: calc(62vh * 0.75);
     margin: 0 auto;
     background: #FFFFFF;
     touch-action: none;
@@ -2379,9 +2380,18 @@
   });
 
   function paintAt(a, b) {
+    const tap = Math.hypot(b.x - a.x, b.y - a.y) < 0.5;
     if (paintTool === "eraser") {
-      pctx.save(); pctx.globalCompositeOperation = "destination-out"; pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.lineWidth = brushSize * 1.4;
-      pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke(); pctx.restore();
+      pctx.save(); pctx.globalCompositeOperation = "destination-out";
+      if (tap) {
+        pctx.fillStyle = "rgba(0,0,0,1)";
+        pctx.beginPath(); pctx.arc(b.x, b.y, brushSize * 0.7, 0, Math.PI * 2); pctx.fill();
+      } else {
+        pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.lineWidth = brushSize * 1.4;
+        pctx.strokeStyle = "rgba(0,0,0,1)";
+        pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke();
+      }
+      pctx.restore();
     } else if (paintTool === "glitter") {
       dctx.save();
       for (let i = 0; i < 6; i++) {
@@ -2396,8 +2406,20 @@
       g.addColorStop(0, hexToRgba(color, brushAlpha * 0.34)); g.addColorStop(1, hexToRgba(color, 0));
       pctx.fillStyle = g; pctx.beginPath(); pctx.arc(b.x, b.y, brushSize * 1.35, 0, Math.PI * 2); pctx.fill();
     } else {
-      pctx.save(); pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.strokeStyle = hexToRgba(color, brushAlpha); pctx.lineWidth = brushSize;
-      pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke(); pctx.restore();
+      pctx.save();
+      if (tap) {
+        // single tap drops a soft round dab of silk dye
+        const g = pctx.createRadialGradient(b.x, b.y, brushSize * 0.1, b.x, b.y, brushSize * 0.5);
+        g.addColorStop(0, hexToRgba(color, brushAlpha));
+        g.addColorStop(0.82, hexToRgba(color, brushAlpha));
+        g.addColorStop(1, hexToRgba(color, brushAlpha * 0.85));
+        pctx.fillStyle = g;
+        pctx.beginPath(); pctx.arc(b.x, b.y, brushSize * 0.5, 0, Math.PI * 2); pctx.fill();
+      } else {
+        pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.strokeStyle = hexToRgba(color, brushAlpha); pctx.lineWidth = brushSize;
+        pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke();
+      }
+      pctx.restore();
     }
   }
 
