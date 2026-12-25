@@ -497,6 +497,30 @@
   .look-del { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: #C62828; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
   .empty-box { text-align: center; padding: 26px 14px; font-size: 14px; color: var(--ink-soft); background: var(--panel-soft); border-radius: 16px; border: 1px dashed var(--line); line-height: 1.5; }
 
+  /* Runway video selection (showroom) */
+  .pill-btn:disabled { opacity: 0.45; cursor: default; }
+  .showroom-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .showroom-head .label { margin: 0; }
+  .runway-toggle { flex: 0 0 auto; font-size: 12.5px; padding: 0 12px; }
+  .runway-toggle.active { background: var(--accent); border-color: transparent; color: #fff; }
+  .look-item.selectable { cursor: pointer; }
+  .look-item.selectable:active { transform: scale(0.97); }
+  .look-item.has-order { position: relative; border: 2px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); padding: 7px; }
+  .look-order { position: absolute; top: 12px; left: 12px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(34, 26, 31, 0.28); border: 2px solid #fff; }
+  .look-item.selectable .look-del { display: none; }
+  .runway-prompt { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .runway-prompt[hidden] { display: none; }
+  .runway-prompt-text { width: 100%; min-height: 108px; resize: vertical; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 12px; }
+  .runway-bar { position: fixed; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 34px rgba(34, 26, 31, 0.22); border-radius: 20px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; z-index: 90; }
+  .runway-bar[hidden] { display: none; }
+  .runway-bar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .runway-count { font-size: 15px; font-weight: 800; color: var(--ink); }
+  .runway-hint { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .runway-go { flex: 0 0 auto; font-size: 13px; padding: 0 15px; }
+  @media (max-width: 380px) { .runway-hint { display: none; } .runway-go { padding: 0 11px; font-size: 12.5px; } }
+  body.runway-active .app { padding-bottom: calc(150px + var(--safe-b)); }
+  body.runway-active .toast { bottom: calc(112px + var(--safe-b)); }
+
   .toast {
     position: fixed; left: 50%; bottom: calc(20px + var(--safe-b));
     transform: translateX(-50%) translateY(18px);
@@ -620,8 +644,23 @@
           </div>
         </div>
         <div>
-          <p class="label">내 쇼룸 작품들</p>
+          <div class="showroom-head">
+            <p class="label">내 쇼룸 작품들</p>
+            <button class="pill-btn runway-toggle" id="runwayModeBtn" type="button" aria-pressed="false">🎬 런웨이 영상용 고르기</button>
+          </div>
           <div id="lookbookWrap"></div>
+        </div>
+        <div class="runway-prompt" id="runwayPromptBox" hidden>
+          <p class="label" id="runwayPromptLabel" style="margin:0;">채팅에 붙여넣을 문구</p>
+          <textarea class="runway-prompt-text" id="runwayPromptText" rows="4" readonly></textarea>
+          <button class="pill-btn" id="runwayPromptCopyBtn" type="button">문구 복사</button>
+        </div>
+        <div class="runway-bar" id="runwayBar" hidden>
+          <div class="runway-bar-info">
+            <span class="runway-count" id="runwayCount">선택된 드레스 없음</span>
+            <span class="runway-hint">고른 순서대로 런웨이에 나와요</span>
+          </div>
+          <button class="pill-btn primary runway-go" id="runwayGoBtn" type="button">이미지 저장 + 문구 복사</button>
         </div>
       </div>
     </section>
@@ -2495,6 +2534,7 @@
       if (btn.dataset.tab === "paint") mode = "paint";
       if (btn.dataset.tab === "bijou") mode = "bijou";
       if (btn.dataset.tab === "save") renderLookbook();
+      else if (runwayMode) setRunwayMode(false);
       updateCaption();
     });
   });
@@ -2527,25 +2567,280 @@
     } catch { showToast("저장 공간이 부족해요"); }
   });
 
-  function renderLookbook() {
-    const wrap = $("lookbookWrap");
+  // Runway video selection (showroom)
+  let runwayMode = false;
+  let runwayPicks = []; // look keys in runway walk order
+
+  function getLooks() {
     const list = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (k && k.startsWith(LOOK_PREFIX)) { try { list.push(JSON.parse(localStorage.getItem(k))); } catch {} }
     }
     list.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
-    if (!list.length) { wrap.innerHTML = `<div class="empty-box">아직 쇼룸에 보관한 드레스가 없어요.<br>드레스에 색과 원단·비쥬를 더해 저장해 보세요!</div>`; return; }
+    return list;
+  }
+
+  function setRunwayMode(on) {
+    runwayMode = on;
+    runwayPicks = [];
+    document.body.classList.toggle("runway-active", on);
+    const btn = $("runwayModeBtn");
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "선택 취소" : "🎬 런웨이 영상용 고르기";
+    $("runwayBar").hidden = !on;
+    $("runwayPromptBox").hidden = true;
+    updateRunwayBar();
+    renderLookbook();
+  }
+
+  function updateRunwayBar() {
+    const n = runwayPicks.length;
+    $("runwayCount").textContent = n ? `${n}벌 선택됨` : "선택된 드레스 없음";
+  }
+
+  function toggleRunwayPick(key) {
+    const i = runwayPicks.indexOf(key);
+    if (i >= 0) runwayPicks.splice(i, 1); else runwayPicks.push(key);
+    updateRunwayBar();
+    renderLookbook();
+  }
+
+  function renderLookbook() {
+    const wrap = $("lookbookWrap");
+    const list = getLooks();
+    const modeBtn = $("runwayModeBtn");
+    modeBtn.disabled = !list.length;
+    if (!list.length) {
+      if (runwayMode) { setRunwayMode(false); return; }
+      wrap.innerHTML = `<div class="empty-box">아직 쇼룸에 보관한 드레스가 없어요.<br>드레스에 색과 원단·비쥬를 더해 저장해 보세요!</div>`;
+      return;
+    }
     const grid = document.createElement("div"); grid.className = "look-grid";
     list.forEach((it) => {
-      const card = document.createElement("div"); card.className = "look-item";
-      card.innerHTML = `<img src="${it.thumb}" alt="" /><div class="look-name"></div><button class="look-del" type="button">삭제</button>`;
+      const order = runwayPicks.indexOf(it.key) + 1;
+      const card = document.createElement("div");
+      card.className = "look-item" + (runwayMode ? " selectable" : "") + (order > 0 ? " has-order" : "");
+      card.innerHTML = `<img src="${it.thumb}" alt="" />${order > 0 ? `<span class="look-order">${order}</span>` : ""}<div class="look-name"></div><button class="look-del" type="button"${runwayMode ? " hidden" : ""}>삭제</button>`;
       card.querySelector(".look-name").textContent = it.name;
+      if (runwayMode) {
+        card.setAttribute("role", "checkbox");
+        card.setAttribute("aria-checked", order > 0 ? "true" : "false");
+        card.tabIndex = 0;
+        card.addEventListener("click", (e) => { if (e.target.closest(".look-del")) return; toggleRunwayPick(it.key); });
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleRunwayPick(it.key); }
+        });
+      }
       card.querySelector(".look-del").addEventListener("click", () => { localStorage.removeItem(it.key); renderLookbook(); showToast("쇼룸에서 지웠어요"); });
       grid.appendChild(card);
     });
     wrap.innerHTML = ""; wrap.appendChild(grid);
   }
+
+  function loadRunwayImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function canvasRoundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function fitCanvasText(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+    return t + "…";
+  }
+
+  function buildRunwayPrompt(picked) {
+    const lines = picked.map((it, i) => `- ${i + 1}번: ${it.name}`);
+    return `런웨이 영상 만들어줘!\n${lines.join("\n")}\n(함께 저장한 이미지로 성인 모델 2026 생로랑 SS 런웨이 영상 만들어줘)`;
+  }
+
+  async function copyRunwayText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch { return false; }
+  }
+
+  async function buildRunwaySheet(picked) {
+    const imgs = await Promise.all(picked.map((it) => loadRunwayImage(it.thumb)));
+    const n = picked.length;
+    const cols = n === 1 ? 1 : n === 2 ? 2 : 3;
+    const W = cols === 1 ? 1080 : cols === 2 ? 1440 : 1800;
+    const padX = 72, gap = cols === 1 ? 0 : 40;
+    const cardW = (W - padX * 2 - gap * (cols - 1)) / cols;
+    const innerPad = cols === 1 ? 20 : 14;
+    const imgW = cardW - innerPad * 2;
+    const imgH = imgW * 4 / 3;
+    const nameH = cols === 1 ? 100 : 88;
+    const cardH = innerPad + imgH + nameH;
+    const gridTop = 56 + 220;
+    const rows = Math.ceil(n / cols);
+    const H = Math.round(gridTop + rows * cardH + (rows - 1) * gap + 72);
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    const dateStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
+    const sans = '"Pretendard", -apple-system, BlinkMacSystemFont, sans-serif';
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // Soft ivory editorial backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#FBF7F0"); bg.addColorStop(1, "#F3EADF");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(34,26,31,0.14)"; ctx.lineWidth = 2;
+    ctx.strokeRect(26, 26, W - 52, H - 52);
+
+    // Title header
+    ctx.fillStyle = "#221A1F";
+    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+    ctx.font = `${cols === 1 ? 74 : 66}px "Bodoni Moda", Georgia, "Times New Roman", serif`;
+    ctx.fillText("Runway Lineup", padX, 56 + 88);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#6C5D66";
+    ctx.font = `600 24px ${sans}`;
+    ctx.fillText(`${n} ${n === 1 ? "look" : "looks"} · ${dateStr}`, W - padX, 56 + 88);
+    ctx.strokeStyle = "rgba(34,26,31,0.16)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(padX, 56 + 148); ctx.lineTo(W - padX, 56 + 148); ctx.stroke();
+
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = padX + c * (cardW + gap);
+      const y = gridTop + r * (cardH + gap);
+
+      // White card with soft shadow
+      ctx.save();
+      ctx.shadowColor = "rgba(34, 26, 31, 0.14)";
+      ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+      ctx.fillStyle = "#FFFFFF";
+      canvasRoundRect(ctx, x, y, cardW, cardH, 26);
+      ctx.fill();
+      ctx.restore();
+
+      // Dress thumbnail
+      const ix = x + innerPad, iy = y + innerPad;
+      ctx.save();
+      canvasRoundRect(ctx, ix, iy, imgW, imgH, 16);
+      ctx.clip();
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(ix, iy, imgW, imgH);
+      ctx.drawImage(imgs[i], ix, iy, imgW, imgH);
+      ctx.restore();
+
+      // Order badge (#1, #2 ...)
+      const br = cols === 1 ? 36 : 30;
+      const bx = ix + 14 + br, by = iy + 14 + br;
+      ctx.beginPath(); ctx.arc(bx, by, br + 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF"; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = "#C82D57"; ctx.fill();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `800 ${Math.round(br * 0.92)}px ${sans}`;
+      ctx.fillText(`#${i + 1}`, bx, by + 2);
+
+      // Dress name under thumbnail
+      const nameSize = cols === 1 ? 34 : cols === 2 ? 28 : 24;
+      ctx.fillStyle = "#221A1F";
+      ctx.font = `700 ${nameSize}px ${sans}`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(fitCanvasText(ctx, picked[i].name, imgW - 20), ix + imgW / 2, iy + imgH + nameH / 2 + 2);
+    }
+
+    // Footer caption
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(108,93,102,0.85)";
+    ctx.font = `600 18px ${sans}`;
+    ctx.fillText("DRESS ATELIER · RUNWAY LINEUP", W / 2, H - 46);
+
+    return { canvas, filename: `runway-looks-${ymd}.png` };
+  }
+
+  async function downloadRunwaySheet(picked) {
+    const { canvas, filename } = await buildRunwaySheet(picked);
+    let url = "", isBlob = false;
+    if (canvas.toBlob) {
+      const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+      if (blob) { url = URL.createObjectURL(blob); isBlob = true; }
+    }
+    if (!url) url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    if (isBlob) setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return filename;
+  }
+
+  $("runwayModeBtn").addEventListener("click", () => {
+    const next = !runwayMode;
+    setRunwayMode(next);
+    if (next) showToast("영상에 넣을 드레스를 고른 순서대로 눌러 주세요");
+  });
+
+  $("runwayPromptText").addEventListener("focus", (e) => e.target.select());
+  $("runwayPromptText").addEventListener("click", (e) => e.target.select());
+
+  $("runwayPromptCopyBtn").addEventListener("click", async () => {
+    const text = $("runwayPromptText").value;
+    if (!text) return;
+    const ok = await copyRunwayText(text);
+    if (ok) showToast("문구를 복사했어요!");
+    else showToast("문구를 길게 눌러 복사해 주세요");
+  });
+
+  $("runwayGoBtn").addEventListener("click", async () => {
+    if (!runwayPicks.length) { showToast("영상에 넣을 드레스를 먼저 골라 주세요"); return; }
+    const list = getLooks();
+    const picked = runwayPicks.map((k) => list.find((it) => it.key === k)).filter(Boolean);
+    if (!picked.length) { showToast("영상에 넣을 드레스를 먼저 골라 주세요"); return; }
+    const prompt = buildRunwayPrompt(picked);
+    $("runwayPromptText").value = prompt;
+    $("runwayPromptLabel").textContent = "채팅에 붙여넣을 문구";
+    $("runwayPromptBox").hidden = false;
+    const copyPromise = copyRunwayText(prompt);
+    let saved = false;
+    try { await downloadRunwaySheet(picked); saved = true; } catch (e) { console.error(e); }
+    const copied = await copyPromise;
+    if (!copied) {
+      $("runwayPromptLabel").textContent = "복사가 막혀 있어요 — 아래 문구를 길게 눌러 복사하세요";
+      $("runwayPromptBox").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (saved && copied) showToast("런웨이 이미지 저장 + 문구 복사 완료!");
+    else if (saved) showToast("이미지 저장 완료! 문구를 직접 복사해 주세요");
+    else if (copied) showToast("문구 복사 완료! 이미지는 다시 눌러 주세요");
+    else showToast("준비에 실패했어요. 다시 눌러 주세요");
+  });
 
   // Init
   renderDressGallery();
